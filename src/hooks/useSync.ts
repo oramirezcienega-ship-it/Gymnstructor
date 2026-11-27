@@ -1,5 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { db } from '../db/db';
+import type { LocalRoutine, LocalExercise } from '../db/db';
+
+type SyncError = { code?: string; message: string } | null;
 import { supabase } from '../supabaseClient';
 
 export function useSync(
@@ -15,6 +18,18 @@ export function useSync(
 
   const isDuplicateKeyError = (err: any) =>
     Boolean(err && (err.code === '23505' || err.message?.includes('duplicate key') || err.message?.includes('unique constraint')));
+
+  const isForeignKeyError = (err: SyncError) =>
+    Boolean(err && (err.code === '23503' || err.message?.includes('foreign key constraint')));
+
+  // Agrupa mensajes repetidos para no mostrar la misma línea decenas de veces
+  const summarizeErrors = (errors: string[]) => {
+    const counts = new Map<string, number>();
+    for (const e of errors) counts.set(e, (counts.get(e) || 0) + 1);
+    return Array.from(counts.entries())
+      .map(([msg, n]) => (n > 1 ? `${msg} (x${n})` : msg))
+      .join('; ');
+  };
 
   // Inicializar perfil del usuario localmente en IndexedDB
   const ensureUserProfile = useCallback(async () => {
@@ -57,6 +72,109 @@ export function useSync(
   const pushLocalChanges = useCallback(async () => {
     if (!currentUserId) return;
     const errors: string[] = [];
+
+    // --- Helpers para garantizar que el registro padre exista en el servidor ---
+    // Si una rutina/ejercicio local figura como sincronizado pero no existe en el servidor
+    // (p. ej. tras reiniciar la base de datos), los hijos fallan por llave foránea.
+    // En ese caso se vuelve a subir el padre desde IndexedDB y se reintenta.
+    const ensuredRoutines = new Map<string, 'ok' | 'orphan' | 'error'>();
+    const ensuredExercises = new Map<string, 'ok' | 'orphan' | 'error'>();
+
+    const routineRow = (r: LocalRoutine) => ({
+      id: r.id,
+      user_id: r.user_id,
+      name: r.name,
+      description: r.description,
+      deleted: r.deleted === 1,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+    });
+
+    const exerciseRow = (ex: LocalExercise): Record<string, unknown> => ({
+      id: ex.id,
+      routine_id: ex.routine_id,
+      name: ex.name,
+      muscle_group: ex.muscle_group,
+      series: ex.series,
+      reps: ex.reps,
+      weight: ex.weight,
+      order_index: ex.order_index,
+      deleted: ex.deleted === 1,
+      created_at: ex.created_at,
+      updated_at: ex.updated_at,
+      image_data: ex.image_data,
+    });
+
+    const ensureRoutineOnServer = async (routineId: string): Promise<'ok' | 'orphan' | 'error'> => {
+      const cached = ensuredRoutines.get(routineId);
+      if (cached) return cached;
+      let result: 'ok' | 'orphan' | 'error';
+      const local = await db.routines.get(routineId);
+      if (!local || local.user_id !== currentUserId) {
+        result = 'orphan';
+      } else {
+        const { error } = await supabase.from('routines').upsert(routineRow(local));
+        if (!error || isDuplicateKeyError(error)) {
+          result = 'ok';
+        } else {
+          console.error('Error re-uploading parent routine:', error);
+          errors.push(`Rutina (resubir): ${error.message}`);
+          result = 'error';
+        }
+      }
+      ensuredRoutines.set(routineId, result);
+      return result;
+    };
+
+    const ensureExerciseOnServer = async (exerciseId: string): Promise<'ok' | 'orphan' | 'error'> => {
+      const cached = ensuredExercises.get(exerciseId);
+      if (cached) return cached;
+      let result: 'ok' | 'orphan' | 'error';
+      const local = await db.exercises.get(exerciseId);
+      if (!local) {
+        result = 'orphan';
+      } else {
+        const parent = await ensureRoutineOnServer(local.routine_id);
+        if (parent !== 'ok') {
+          result = parent;
+        } else {
+          const { error } = await supabase.from('exercises').upsert(exerciseRow(local));
+          if (!error || isDuplicateKeyError(error)) {
+            result = 'ok';
+          } else {
+            console.error('Error re-uploading parent exercise:', error);
+            errors.push(`Ejercicio (resubir): ${error.message}`);
+            result = 'error';
+          }
+        }
+      }
+      ensuredExercises.set(exerciseId, result);
+      return result;
+    };
+
+    // Ejecuta un upsert; si falla por llave foránea, asegura el padre y reintenta una vez.
+    const upsertWithParent = async (
+      doUpsert: () => PromiseLike<{ error: SyncError }>,
+      ensureParent: () => Promise<'ok' | 'orphan' | 'error'>
+    ): Promise<{ error: SyncError; orphan: boolean }> => {
+      let { error } = await doUpsert();
+      if (error && isForeignKeyError(error)) {
+        const parent = await ensureParent();
+        if (parent === 'orphan') return { error: null, orphan: true };
+        if (parent === 'ok') ({ error } = await doUpsert());
+      }
+      return { error, orphan: false };
+    };
+
+    // IDs de rutinas/ejercicios del usuario actual para no subir datos de otras cuentas del dispositivo
+    const foreignRoutineIds = new Set(
+      (await db.routines.where('user_id').notEqual(currentUserId).toArray()).map(r => r.id)
+    );
+    const foreignExerciseIds = new Set(
+      foreignRoutineIds.size > 0
+        ? (await db.exercises.where('routine_id').anyOf(Array.from(foreignRoutineIds)).toArray()).map(ex => ex.id)
+        : []
+    );
 
     // 1. Sincronizar perfiles
     const unsyncedProfiles = await db.profiles
@@ -197,160 +315,132 @@ export function useSync(
     }
 
     // 3. Sincronizar ejercicios
-    const unsyncedExercises = await db.exercises
+    const unsyncedExercises = (await db.exercises
       .where('synced')
       .equals(0)
-      .toArray();
+      .toArray())
+      .filter(ex => !foreignRoutineIds.has(ex.routine_id));
 
-      for (const exercise of unsyncedExercises) {
-        const { data: serverExercise, error: getError } = await supabase
-          .from('exercises')
-          .select('*')
-          .eq('id', exercise.id)
-          .maybeSingle();
+    for (const exercise of unsyncedExercises) {
+      const { data: serverExercise, error: getError } = await supabase
+        .from('exercises')
+        .select('*')
+        .eq('id', exercise.id)
+        .maybeSingle();
 
-        if (getError) {
-          console.error('Error fetching server exercise:', getError);
-          errors.push(`Ejercicio (obtener): ${getError.message}`);
-          continue;
-        }
+      if (getError) {
+        console.error('Error fetching server exercise:', getError);
+        errors.push(`Ejercicio (obtener): ${getError.message}`);
+        continue;
+      }
 
-        let success = false;
-        if (serverExercise) {
-          const localTime = new Date(exercise.updated_at).getTime();
-          const serverTime = new Date(serverExercise.updated_at).getTime();
-          if (localTime > serverTime) {
-            const { error: upsertError } = await supabase.from('exercises').upsert({
-              id: exercise.id,
-              routine_id: exercise.routine_id,
-              name: exercise.name,
-              muscle_group: exercise.muscle_group,
-              series: exercise.series,
-              reps: exercise.reps,
-              weight: exercise.weight,
-              order_index: exercise.order_index,
-              deleted: exercise.deleted === 1,
-              updated_at: exercise.updated_at,
-              image_data: exercise.image_data,
-            });
-            if (!upsertError) success = true;
-            else {
-              console.error('Error upserting exercise:', upsertError);
-              errors.push(`Ejercicio (actualizar): ${upsertError.message}`);
-            }
-          } else {
-            await db.exercises.put({
-              ...serverExercise,
-              deleted: serverExercise.deleted ? 1 : 0,
-              synced: 1,
-            });
-            success = true;
-          }
+      let success = false;
+      let orphan = false;
+      if (serverExercise && new Date(exercise.updated_at).getTime() <= new Date(serverExercise.updated_at).getTime()) {
+        await db.exercises.put({
+          ...serverExercise,
+          deleted: serverExercise.deleted ? 1 : 0,
+          synced: 1,
+        });
+        success = true;
+      } else {
+        const row = exerciseRow(exercise);
+        if (serverExercise) delete row.created_at;
+        const res = await upsertWithParent(
+          () => supabase.from('exercises').upsert(row),
+          () => ensureRoutineOnServer(exercise.routine_id)
+        );
+        orphan = res.orphan;
+        if (!res.error || isDuplicateKeyError(res.error)) {
+          success = !orphan;
+          if (!orphan) ensuredExercises.set(exercise.id, 'ok');
         } else {
-          const { error: insertError } = await supabase.from('exercises').upsert({
-            id: exercise.id,
-            routine_id: exercise.routine_id,
-            name: exercise.name,
-            muscle_group: exercise.muscle_group,
-            series: exercise.series,
-            reps: exercise.reps,
-            weight: exercise.weight,
-            order_index: exercise.order_index,
-            deleted: exercise.deleted === 1,
-            created_at: exercise.created_at,
-            updated_at: exercise.updated_at,
-            image_data: exercise.image_data,
-          });
-          if (!insertError || isDuplicateKeyError(insertError)) {
-            success = true;
-          } else {
-            console.error('Error inserting exercise:', insertError);
-            errors.push(`Ejercicio (insertar): ${insertError.message}`);
-          }
-        }
-
-        if (success) {
-          if (exercise.deleted === 1) {
-            await db.exercises.delete(exercise.id);
-          } else {
-            await db.exercises.update(exercise.id, { synced: 1 });
-          }
+          console.error('Error upserting exercise:', res.error);
+          errors.push(`Ejercicio (${serverExercise ? 'actualizar' : 'insertar'}): ${res.error.message}`);
         }
       }
 
+      if (orphan) {
+        // La rutina ya no existe ni localmente ni en el servidor: el ejercicio no puede subirse.
+        console.warn('Ejercicio huérfano (sin rutina), se omite:', exercise.id);
+        continue;
+      }
+
+      if (success) {
+        if (exercise.deleted === 1) {
+          await db.exercises.delete(exercise.id);
+        } else {
+          await db.exercises.update(exercise.id, { synced: 1 });
+        }
+      }
+    }
+
     // 4. Sincronizar registros de entrenamiento (Workout Logs)
-    const unsyncedLogs = await db.workout_logs
+    const unsyncedLogs = (await db.workout_logs
       .where('synced')
       .equals(0)
-      .toArray();
+      .toArray())
+      .filter(log => !foreignExerciseIds.has(log.exercise_id));
 
-        for (const log of unsyncedLogs) {
-          const { data: serverLog, error: getError } = await supabase
-            .from('workout_logs')
-            .select('*')
-            .eq('id', log.id)
-            .maybeSingle();
+    for (const log of unsyncedLogs) {
+      const { data: serverLog, error: getError } = await supabase
+        .from('workout_logs')
+        .select('*')
+        .eq('id', log.id)
+        .maybeSingle();
 
-          if (getError) {
-            console.error('Error fetching server workout log:', getError);
-            errors.push(`Registro de entreno (obtener): ${getError.message}`);
-            continue;
-          }
+      if (getError) {
+        console.error('Error fetching server workout log:', getError);
+        errors.push(`Registro de entreno (obtener): ${getError.message}`);
+        continue;
+      }
 
-          let success = false;
-          if (serverLog) {
-            const localTime = new Date(log.updated_at).getTime();
-            const serverTime = new Date(serverLog.updated_at).getTime();
-            if (localTime > serverTime) {
-              const { error: upsertError } = await supabase.from('workout_logs').upsert({
-                id: log.id,
-                exercise_id: log.exercise_id,
-                weight_lifted: log.weight_lifted,
-                reps_done: log.reps_done,
-                logged_at: log.logged_at,
-                deleted: log.deleted === 1,
-                updated_at: log.updated_at,
-              });
-              if (!upsertError) success = true;
-              else {
-                console.error('Error upserting workout log:', upsertError);
-                errors.push(`Registro de entreno (actualizar): ${upsertError.message}`);
-              }
-            } else {
-              await db.workout_logs.put({
-                ...serverLog,
-                deleted: serverLog.deleted ? 1 : 0,
-                synced: 1,
-              });
-              success = true;
-            }
-          } else {
-            const { error: insertError } = await supabase.from('workout_logs').upsert({
-              id: log.id,
-              exercise_id: log.exercise_id,
-              weight_lifted: log.weight_lifted,
-              reps_done: log.reps_done,
-              logged_at: log.logged_at,
-              deleted: log.deleted === 1,
-              created_at: log.created_at,
-              updated_at: log.updated_at,
-            });
-            if (!insertError || isDuplicateKeyError(insertError)) {
-              success = true;
-            } else {
-              console.error('Error inserting workout log:', insertError);
-              errors.push(`Registro de entreno (insertar): ${insertError.message}`);
-            }
-          }
-
-          if (success) {
-            if (log.deleted === 1) {
-              await db.workout_logs.delete(log.id);
-            } else {
-              await db.workout_logs.update(log.id, { synced: 1 });
-            }
-          }
+      let success = false;
+      let orphan = false;
+      if (serverLog && new Date(log.updated_at).getTime() <= new Date(serverLog.updated_at).getTime()) {
+        await db.workout_logs.put({
+          ...serverLog,
+          deleted: serverLog.deleted ? 1 : 0,
+          synced: 1,
+        });
+        success = true;
+      } else {
+        const row: Record<string, unknown> = {
+          id: log.id,
+          exercise_id: log.exercise_id,
+          weight_lifted: log.weight_lifted,
+          reps_done: log.reps_done,
+          logged_at: log.logged_at,
+          deleted: log.deleted === 1,
+          updated_at: log.updated_at,
+        };
+        if (!serverLog) row.created_at = log.created_at;
+        const res = await upsertWithParent(
+          () => supabase.from('workout_logs').upsert(row),
+          () => ensureExerciseOnServer(log.exercise_id)
+        );
+        orphan = res.orphan;
+        if (!res.error || isDuplicateKeyError(res.error)) {
+          success = !orphan;
+        } else {
+          console.error('Error upserting workout log:', res.error);
+          errors.push(`Registro de entreno (${serverLog ? 'actualizar' : 'insertar'}): ${res.error.message}`);
         }
+      }
+
+      if (orphan) {
+        console.warn('Registro huérfano (sin ejercicio), se omite:', log.id);
+        continue;
+      }
+
+      if (success) {
+        if (log.deleted === 1) {
+          await db.workout_logs.delete(log.id);
+        } else {
+          await db.workout_logs.update(log.id, { synced: 1 });
+        }
+      }
+    }
 
     // 5. Sincronizar métricas corporales (Body Metrics)
     const unsyncedMetrics = await db.body_metrics
@@ -437,7 +527,7 @@ export function useSync(
     }
 
     if (errors.length > 0) {
-      throw new Error(`Errores al subir cambios locales: ${errors.join('; ')}`);
+      throw new Error(`Errores al subir cambios locales: ${summarizeErrors(errors)}`);
     }
   }, [currentUserId]);
 
@@ -621,7 +711,7 @@ export function useSync(
     }
 
     if (errors.length > 0) {
-      throw new Error(`Errores al descargar datos del servidor: ${errors.join('; ')}`);
+      throw new Error(`Errores al descargar datos del servidor: ${summarizeErrors(errors)}`);
     }
 
     localStorage.setItem(lastSyncKey, currentSyncTime);
