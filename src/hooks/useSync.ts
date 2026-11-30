@@ -139,8 +139,17 @@ export function useSync(
         // No existe en el servidor: buscar en IndexedDB local y subirlo
         const localRoutine = await db.routines.get(routineId);
         if (!localRoutine) {
-          console.warn(`Rutina local ${routineId} no encontrada para autorrecuperación`);
-          return false;
+          console.warn(`Rutina local ${routineId} no encontrada, creando registro archivado en Supabase`);
+          const { error: phErr } = await supabase.from('routines').upsert({
+            id: routineId,
+            user_id: currentUserId,
+            name: 'Rutina anterior (Historial)',
+            description: 'Rutina archivada',
+            deleted: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+          return !phErr || isDuplicateKeyError(phErr);
         }
 
         const routineUserId = localRoutine.user_id || currentUserId;
@@ -182,8 +191,20 @@ export function useSync(
         // No existe en el servidor: buscar en IndexedDB local
         const localExercise = await db.exercises.get(exerciseId);
         if (!localExercise) {
-          console.warn(`Ejercicio local ${exerciseId} no encontrado para autorrecuperación`);
-          return false;
+          console.warn(`Ejercicio local ${exerciseId} no encontrado, creando registro archivado en Supabase`);
+          const { error: phErr } = await supabase.from('exercises').upsert({
+            id: exerciseId,
+            name: 'Ejercicio anterior (Historial)',
+            muscle_group: 'Histórico',
+            series: 1,
+            reps: 1,
+            weight: 0,
+            order_index: 0,
+            deleted: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+          return !phErr || isDuplicateKeyError(phErr);
         }
 
         // Asegurar primero que la rutina padre del ejercicio exista en Supabase
@@ -301,7 +322,13 @@ export function useSync(
 
       for (const exercise of unsyncedExercises) {
         // Autorrecuperación: asegurar que la rutina padre exista en Supabase antes de subir el ejercicio
-        await ensureServerRoutine(exercise.routine_id);
+        if (exercise.routine_id) {
+          const routineOk = await ensureServerRoutine(exercise.routine_id);
+          if (!routineOk) {
+            console.warn(`Omitiendo ejercicio ${exercise.id} porque no se pudo asegurar su rutina padre`);
+            continue;
+          }
+        }
 
         const { data: serverExercise, error: getError } = await supabase
           .from('exercises')
@@ -386,7 +413,13 @@ export function useSync(
 
         for (const log of unsyncedLogs) {
           // Autorrecuperación: asegurar que el ejercicio padre exista en Supabase antes de subir el log
-          await ensureServerExercise(log.exercise_id);
+          if (log.exercise_id) {
+            const exerciseOk = await ensureServerExercise(log.exercise_id);
+            if (!exerciseOk) {
+              console.warn(`Omitiendo log ${log.id} porque no se pudo asegurar su ejercicio padre`);
+              continue;
+            }
+          }
 
           const { data: serverLog, error: getError } = await supabase
             .from('workout_logs')
@@ -738,11 +771,11 @@ export function useSync(
   // Forzar un reinicio de sincronización único para corregir desincronizaciones y claves foráneas previas
   const forceResetSyncStatus = useCallback(async () => {
     if (!currentUserId) return;
-    const key = `forced_resync_v3_${currentUserId}`;
+    const key = `forced_resync_v4_${currentUserId}`;
     if (localStorage.getItem(key)) return;
 
     try {
-      console.log('Iniciando forced_resync_v3 para autorrecuperar registros locales...');
+      console.log('Iniciando forced_resync_v4 para autorrecuperar registros locales...');
 
       // 1. Asignar user_id a rutinas locales huérfanas y marcar todas como no sincronizadas
       await db.routines.toCollection().modify(r => {
@@ -765,7 +798,7 @@ export function useSync(
 
       // 4. Marcar como completado el reset para este usuario
       localStorage.setItem(key, 'true');
-      console.log('forced_resync_v3 inicializado exitosamente');
+      console.log('forced_resync_v4 inicializado exitosamente');
     } catch (e) {
       console.error('Error during forced resync initialization:', e);
     }
