@@ -124,14 +124,111 @@ export function useSync(
       }
     }
 
+    // Helper de autorrecuperación: asegura que la rutina padre exista en Supabase antes de insertar un ejercicio
+    const ensureServerRoutine = async (routineId: string): Promise<boolean> => {
+      if (!routineId) return false;
+      try {
+        const { data: serverRoutine } = await supabase
+          .from('routines')
+          .select('id')
+          .eq('id', routineId)
+          .maybeSingle();
+
+        if (serverRoutine) return true;
+
+        // No existe en el servidor: buscar en IndexedDB local y subirlo
+        const localRoutine = await db.routines.get(routineId);
+        if (!localRoutine) {
+          console.warn(`Rutina local ${routineId} no encontrada para autorrecuperación`);
+          return false;
+        }
+
+        const routineUserId = localRoutine.user_id || currentUserId;
+        const { error: insertErr } = await supabase.from('routines').upsert({
+          id: localRoutine.id,
+          user_id: routineUserId,
+          name: localRoutine.name,
+          description: localRoutine.description || '',
+          deleted: localRoutine.deleted === 1,
+          created_at: localRoutine.created_at || new Date().toISOString(),
+          updated_at: localRoutine.updated_at || new Date().toISOString(),
+        });
+
+        if (!insertErr || isDuplicateKeyError(insertErr)) {
+          await db.routines.update(localRoutine.id, { synced: 1, user_id: routineUserId });
+          return true;
+        } else {
+          console.error('Error en autorrecuperación de rutina padre:', insertErr);
+          return false;
+        }
+      } catch (e) {
+        console.error('Excepción en ensureServerRoutine:', e);
+        return false;
+      }
+    };
+
+    // Helper de autorrecuperación: asegura que el ejercicio padre exista en Supabase antes de insertar un workout log
+    const ensureServerExercise = async (exerciseId: string): Promise<boolean> => {
+      if (!exerciseId) return false;
+      try {
+        const { data: serverExercise } = await supabase
+          .from('exercises')
+          .select('id')
+          .eq('id', exerciseId)
+          .maybeSingle();
+
+        if (serverExercise) return true;
+
+        // No existe en el servidor: buscar en IndexedDB local
+        const localExercise = await db.exercises.get(exerciseId);
+        if (!localExercise) {
+          console.warn(`Ejercicio local ${exerciseId} no encontrado para autorrecuperación`);
+          return false;
+        }
+
+        // Asegurar primero que la rutina padre del ejercicio exista en Supabase
+        await ensureServerRoutine(localExercise.routine_id);
+
+        const { error: insertErr } = await supabase.from('exercises').upsert({
+          id: localExercise.id,
+          routine_id: localExercise.routine_id,
+          name: localExercise.name,
+          muscle_group: localExercise.muscle_group,
+          series: localExercise.series,
+          reps: localExercise.reps,
+          weight: localExercise.weight,
+          order_index: localExercise.order_index !== undefined ? localExercise.order_index : 0,
+          deleted: localExercise.deleted === 1,
+          created_at: localExercise.created_at || new Date().toISOString(),
+          updated_at: localExercise.updated_at || new Date().toISOString(),
+          image_data: localExercise.image_data,
+        });
+
+        if (!insertErr || isDuplicateKeyError(insertErr)) {
+          await db.exercises.update(localExercise.id, { synced: 1 });
+          return true;
+        } else {
+          console.error('Error en autorrecuperación de ejercicio padre:', insertErr);
+          return false;
+        }
+      } catch (e) {
+        console.error('Excepción en ensureServerExercise:', e);
+        return false;
+      }
+    };
+
     // 2. Sincronizar rutinas
-    const unsyncedRoutines = await db.routines
-      .where('user_id')
-      .equals(currentUserId)
-      .and(r => r.synced === 0)
-      .toArray();
+    const allRoutines = await db.routines.toArray();
+    const unsyncedRoutines = allRoutines.filter(
+      r => r.synced === 0 && (!r.user_id || r.user_id === currentUserId)
+    );
 
     for (const routine of unsyncedRoutines) {
+      const routineUserId = routine.user_id || currentUserId;
+      if (!routine.user_id) {
+        await db.routines.update(routine.id, { user_id: currentUserId });
+      }
+
       const { data: serverRoutine, error: getError } = await supabase
         .from('routines')
         .select('*')
@@ -151,7 +248,7 @@ export function useSync(
         if (localTime > serverTime) {
           const { error: upsertError } = await supabase.from('routines').upsert({
             id: routine.id,
-            user_id: routine.user_id,
+            user_id: routineUserId,
             name: routine.name,
             description: routine.description,
             deleted: routine.deleted === 1,
@@ -173,12 +270,12 @@ export function useSync(
       } else {
         const { error: insertError } = await supabase.from('routines').upsert({
           id: routine.id,
-          user_id: routine.user_id,
+          user_id: routineUserId,
           name: routine.name,
           description: routine.description,
           deleted: routine.deleted === 1,
-          created_at: routine.created_at,
-          updated_at: routine.updated_at,
+          created_at: routine.created_at || new Date().toISOString(),
+          updated_at: routine.updated_at || new Date().toISOString(),
         });
         if (!insertError || isDuplicateKeyError(insertError)) success = true;
         else {
@@ -191,7 +288,7 @@ export function useSync(
         if (routine.deleted === 1) {
           await db.routines.delete(routine.id);
         } else {
-          await db.routines.update(routine.id, { synced: 1 });
+          await db.routines.update(routine.id, { synced: 1, user_id: routineUserId });
         }
       }
     }
@@ -203,6 +300,9 @@ export function useSync(
       .toArray();
 
       for (const exercise of unsyncedExercises) {
+        // Autorrecuperación: asegurar que la rutina padre exista en Supabase antes de subir el ejercicio
+        await ensureServerRoutine(exercise.routine_id);
+
         const { data: serverExercise, error: getError } = await supabase
           .from('exercises')
           .select('*')
@@ -285,6 +385,9 @@ export function useSync(
       .toArray();
 
         for (const log of unsyncedLogs) {
+          // Autorrecuperación: asegurar que el ejercicio padre exista en Supabase antes de subir el log
+          await ensureServerExercise(log.exercise_id);
+
           const { data: serverLog, error: getError } = await supabase
             .from('workout_logs')
             .select('*')
@@ -439,7 +542,7 @@ export function useSync(
     if (errors.length > 0) {
       throw new Error(`Errores al subir cambios locales: ${errors.join('; ')}`);
     }
-  }, [currentUserId]);
+  }, [currentUserId, currentUserEmail, currentUserName]);
 
   // Descargar cambios desde el servidor
   const pullServerChanges = useCallback(async () => {
@@ -627,37 +730,37 @@ export function useSync(
     localStorage.setItem(lastSyncKey, currentSyncTime);
   }, [currentUserId]);
 
-  // Forzar un reinicio de sincronización único para corregir fallos silenciosos previos
+  // Forzar un reinicio de sincronización único para corregir desincronizaciones y claves foráneas previas
   const forceResetSyncStatus = useCallback(async () => {
     if (!currentUserId) return;
-    const key = `forced_resync_v2_${currentUserId}`;
+    const key = `forced_resync_v3_${currentUserId}`;
     if (localStorage.getItem(key)) return;
 
     try {
-      // 1. Marcar todos los registros locales como no sincronizados para que se vuelvan a subir
-      await db.profiles.where('id').equals(currentUserId).modify({ synced: 0 });
-      await db.routines.where('user_id').equals(currentUserId).modify({ synced: 0 });
-      
-      const userRoutines = await db.routines.where('user_id').equals(currentUserId).toArray();
-      const routineIds = userRoutines.map(r => r.id);
-      if (routineIds.length > 0) {
-        await db.exercises.where('routine_id').anyOf(routineIds).modify({ synced: 0 });
-        
-        const userExercises = await db.exercises.where('routine_id').anyOf(routineIds).toArray();
-        const exerciseIds = userExercises.map(ex => ex.id);
-        if (exerciseIds.length > 0) {
-          await db.workout_logs.where('exercise_id').anyOf(exerciseIds).modify({ synced: 0 });
-        }
-      }
-      await db.body_metrics.where('user_id').equals(currentUserId).modify({ synced: 0 });
+      console.log('Iniciando forced_resync_v3 para autorrecuperar registros locales...');
 
-      // 2. Limpiar la marca temporal del último pull para descargar todo el contenido del servidor
+      // 1. Asignar user_id a rutinas locales huérfanas y marcar todas como no sincronizadas
+      await db.routines.toCollection().modify(r => {
+        if (!r.user_id) r.user_id = currentUserId;
+        r.synced = 0;
+      });
+
+      // 2. Marcar todos los registros locales como no sincronizados para asegurar subida en cascada
+      await db.profiles.where('id').equals(currentUserId).modify({ synced: 0 });
+      await db.exercises.toCollection().modify({ synced: 0 });
+      await db.workout_logs.toCollection().modify({ synced: 0 });
+      await db.body_metrics.toCollection().modify(m => {
+        if (!m.user_id) m.user_id = currentUserId;
+        m.synced = 0;
+      });
+
+      // 3. Limpiar la marca temporal del último pull para reconciliar todo desde el servidor
       const lastSyncKey = `last_sync_timestamp_${currentUserId}`;
       localStorage.removeItem(lastSyncKey);
 
-      // 3. Marcar como completado el reset para este usuario
+      // 4. Marcar como completado el reset para este usuario
       localStorage.setItem(key, 'true');
-      console.log('Forced resync initialized successfully');
+      console.log('forced_resync_v3 inicializado exitosamente');
     } catch (e) {
       console.error('Error during forced resync initialization:', e);
     }
