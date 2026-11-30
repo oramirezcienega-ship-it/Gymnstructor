@@ -462,6 +462,11 @@ export function useSync(
       .toArray();
 
     for (const metric of unsyncedMetrics) {
+      const metricUserId = metric.user_id || currentUserId;
+      if (!metric.user_id && currentUserId) {
+        await db.body_metrics.update(metric.id, { user_id: currentUserId });
+      }
+
       const { data: serverMetric, error: getError } = await supabase
         .from('body_metrics')
         .select('*')
@@ -481,7 +486,7 @@ export function useSync(
         if (localTime > serverTime) {
           const { error: upsertError } = await supabase.from('body_metrics').upsert({
             id: metric.id,
-            user_id: metric.user_id,
+            user_id: metricUserId,
             weight: metric.weight,
             bmi: metric.bmi || 0,
             body_fat: metric.body_fat || 0,
@@ -509,7 +514,7 @@ export function useSync(
       } else {
         const { error: insertError } = await supabase.from('body_metrics').upsert({
           id: metric.id,
-          user_id: metric.user_id,
+          user_id: metricUserId,
           weight: metric.weight,
           bmi: metric.bmi || 0,
           body_fat: metric.body_fat || 0,
