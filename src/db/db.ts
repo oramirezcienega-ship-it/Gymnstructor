@@ -70,12 +70,70 @@ export interface LocalBodyMetric {
   synced: number; // 0 = false, 1 = true
 }
 
+export type MealType = 'desayuno' | 'almuerzo' | 'cena' | 'snack';
+
+export interface LocalNutritionGoal {
+  id: string; // igual a user_id
+  user_id: string;
+  daily_calories: number;
+  carbs_pct: number;
+  fat_pct: number;
+  protein_pct: number;
+  goal_type: 'deficit_moderado' | 'deficit_suave' | 'mantenimiento' | 'superavit';
+  activity_level: 'sedentario' | 'ligero' | 'moderado' | 'alto';
+  created_at: string;
+  updated_at: string;
+  synced: number; // 0 = false, 1 = true
+}
+
+export interface LocalFoodItem {
+  id: string;
+  user_id: string; // 'system' o uuid del usuario
+  name: string;
+  brand?: string;
+  serving_label: string; // ej. '100 g', '1 taza', '1 pieza'
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  category: string;
+  is_custom: number; // 0 = catálogo, 1 = creado por usuario
+  deleted: number;
+  created_at: string;
+  updated_at: string;
+  synced: number;
+}
+
+export interface LocalFoodLog {
+  id: string;
+  user_id: string;
+  log_date: string; // YYYY-MM-DD local
+  meal_type: MealType;
+  food_id: string;
+  food_name: string;
+  serving_label: string;
+  servings: number;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  deleted: number;
+  created_at: string;
+  updated_at: string;
+  synced: number;
+}
+
 class GymDatabase extends Dexie {
   profiles!: Table<LocalProfile>;
   routines!: Table<LocalRoutine>;
   exercises!: Table<LocalExercise>;
   workout_logs!: Table<LocalWorkoutLog>;
   body_metrics!: Table<LocalBodyMetric>;
+  nutrition_goals!: Table<LocalNutritionGoal>;
+  food_items!: Table<LocalFoodItem>;
+  food_logs!: Table<LocalFoodLog>;
 
   constructor() {
     super('GymDatabase');
@@ -85,6 +143,16 @@ class GymDatabase extends Dexie {
       exercises: 'id, routine_id, name, muscle_group, deleted, updated_at, synced',
       workout_logs: 'id, exercise_id, logged_at, deleted, updated_at, synced',
       body_metrics: 'id, user_id, logged_at, deleted, updated_at, synced'
+    });
+    this.version(2).stores({
+      profiles: 'id, email, updated_at, synced',
+      routines: 'id, user_id, name, deleted, updated_at, synced',
+      exercises: 'id, routine_id, name, muscle_group, deleted, updated_at, synced',
+      workout_logs: 'id, exercise_id, logged_at, deleted, updated_at, synced',
+      body_metrics: 'id, user_id, logged_at, deleted, updated_at, synced',
+      nutrition_goals: 'id, user_id, updated_at, synced',
+      food_items: 'id, user_id, name, category, is_custom, deleted, updated_at, synced',
+      food_logs: 'id, user_id, log_date, meal_type, [user_id+log_date], deleted, updated_at, synced'
     });
   }
 }

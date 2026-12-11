@@ -49,8 +49,11 @@ export function useSync(
     const pExercises = await db.exercises.where('synced').equals(0).count();
     const pLogs = await db.workout_logs.where('synced').equals(0).count();
     const pMetrics = await db.body_metrics.where('synced').equals(0).count();
+    const pNutriGoals = await db.nutrition_goals.where('synced').equals(0).count();
+    const pFoodItems = await db.food_items.where('synced').equals(0).count();
+    const pFoodLogs = await db.food_logs.where('synced').equals(0).count();
 
-    setPendingCount(pProfiles + pRoutines + pExercises + pLogs + pMetrics);
+    setPendingCount(pProfiles + pRoutines + pExercises + pLogs + pMetrics + pNutriGoals + pFoodItems + pFoodLogs);
   }, [currentUserId]);
 
   // Subir cambios locales del usuario actual a Supabase
@@ -577,6 +580,90 @@ export function useSync(
       }
     }
 
+    // 6. Sincronizar Nutrición (tolerante a tablas aún no migradas en Supabase)
+    try {
+      const unsyncedGoals = await db.nutrition_goals
+        .where('user_id')
+        .equals(currentUserId)
+        .and(g => g.synced === 0)
+        .toArray();
+      for (const g of unsyncedGoals) {
+        const { error } = await supabase.from('nutrition_goals').upsert({
+          id: g.id,
+          user_id: g.user_id,
+          daily_calories: g.daily_calories,
+          carbs_pct: g.carbs_pct,
+          fat_pct: g.fat_pct,
+          protein_pct: g.protein_pct,
+          goal_type: g.goal_type,
+          activity_level: g.activity_level,
+          created_at: g.created_at,
+          updated_at: g.updated_at,
+        });
+        if (!error) await db.nutrition_goals.update(g.id, { synced: 1 });
+      }
+
+      const unsyncedFoods = await db.food_items
+        .where('user_id')
+        .equals(currentUserId)
+        .and(f => f.synced === 0)
+        .toArray();
+      for (const f of unsyncedFoods) {
+        const { error } = await supabase.from('food_items').upsert({
+          id: f.id,
+          user_id: f.user_id,
+          name: f.name,
+          brand: f.brand || null,
+          serving_label: f.serving_label,
+          calories: f.calories,
+          protein_g: f.protein_g,
+          carbs_g: f.carbs_g,
+          fat_g: f.fat_g,
+          fiber_g: f.fiber_g,
+          category: f.category,
+          deleted: f.deleted === 1,
+          created_at: f.created_at,
+          updated_at: f.updated_at,
+        });
+        if (!error) {
+          if (f.deleted === 1) await db.food_items.delete(f.id);
+          else await db.food_items.update(f.id, { synced: 1 });
+        }
+      }
+
+      const unsyncedFoodLogs = await db.food_logs
+        .where('user_id')
+        .equals(currentUserId)
+        .and(l => l.synced === 0)
+        .toArray();
+      for (const l of unsyncedFoodLogs) {
+        const { error } = await supabase.from('food_logs').upsert({
+          id: l.id,
+          user_id: l.user_id,
+          log_date: l.log_date,
+          meal_type: l.meal_type,
+          food_id: l.food_id,
+          food_name: l.food_name,
+          serving_label: l.serving_label,
+          servings: l.servings,
+          calories: l.calories,
+          protein_g: l.protein_g,
+          carbs_g: l.carbs_g,
+          fat_g: l.fat_g,
+          fiber_g: l.fiber_g,
+          deleted: l.deleted === 1,
+          created_at: l.created_at,
+          updated_at: l.updated_at,
+        });
+        if (!error) {
+          if (l.deleted === 1) await db.food_logs.delete(l.id);
+          else await db.food_logs.update(l.id, { synced: 1 });
+        }
+      }
+    } catch (nutriPushErr) {
+      console.warn('Sync nutrición push omitido (posible tabla pendiente en Supabase):', nutriPushErr);
+    }
+
     if (errors.length > 0) {
       throw new Error(`Errores al subir cambios locales: ${errors.join('; ')}`);
     }
@@ -759,6 +846,79 @@ export function useSync(
           }
         }
       }
+    }
+
+    // 6. Descargar Nutrición (tolerante a tablas aún no migradas en Supabase)
+    try {
+      const { data: sGoals } = await supabase
+        .from('nutrition_goals')
+        .select('*')
+        .eq('user_id', currentUserId)
+        .gte('updated_at', lastSync);
+      if (sGoals) {
+        for (const sg of sGoals) {
+          const local = await db.nutrition_goals.get(sg.id);
+          if (!local || local.synced === 1 || new Date(sg.updated_at).getTime() > new Date(local.updated_at).getTime()) {
+            await db.nutrition_goals.put({ ...sg, synced: 1 });
+          }
+        }
+      }
+
+      const { data: sFoods } = await supabase
+        .from('food_items')
+        .select('*')
+        .eq('user_id', currentUserId)
+        .gte('updated_at', lastSync);
+      if (sFoods) {
+        for (const sf of sFoods) {
+          const local = await db.food_items.get(sf.id);
+          if (!local || local.synced === 1 || new Date(sf.updated_at).getTime() > new Date(local.updated_at).getTime()) {
+            if (sf.deleted) await db.food_items.delete(sf.id);
+            else {
+              await db.food_items.put({
+                ...sf,
+                calories: Number(sf.calories),
+                protein_g: Number(sf.protein_g),
+                carbs_g: Number(sf.carbs_g),
+                fat_g: Number(sf.fat_g),
+                fiber_g: Number(sf.fiber_g),
+                is_custom: 1,
+                deleted: 0,
+                synced: 1,
+              });
+            }
+          }
+        }
+      }
+
+      const { data: sFoodLogs } = await supabase
+        .from('food_logs')
+        .select('*')
+        .eq('user_id', currentUserId)
+        .gte('updated_at', lastSync);
+      if (sFoodLogs) {
+        for (const sl of sFoodLogs) {
+          const local = await db.food_logs.get(sl.id);
+          if (!local || local.synced === 1 || new Date(sl.updated_at).getTime() > new Date(local.updated_at).getTime()) {
+            if (sl.deleted) await db.food_logs.delete(sl.id);
+            else {
+              await db.food_logs.put({
+                ...sl,
+                servings: Number(sl.servings),
+                calories: Number(sl.calories),
+                protein_g: Number(sl.protein_g),
+                carbs_g: Number(sl.carbs_g),
+                fat_g: Number(sl.fat_g),
+                fiber_g: Number(sl.fiber_g),
+                deleted: 0,
+                synced: 1,
+              });
+            }
+          }
+        }
+      }
+    } catch (nutriPullErr) {
+      console.warn('Sync nutrición pull omitido (posible tabla pendiente en Supabase):', nutriPullErr);
     }
 
     if (errors.length > 0) {

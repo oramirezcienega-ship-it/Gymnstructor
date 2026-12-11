@@ -1,0 +1,180 @@
+import type { LocalFoodItem, LocalNutritionGoal } from '../db/db';
+
+export interface CatalogFoodSeed {
+  id: string;
+  name: string;
+  brand?: string;
+  serving_label: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  category: string;
+}
+
+export const SYSTEM_FOOD_CATALOG: CatalogFoodSeed[] = [
+  // Huevos y Lácteos
+  { id: 'sys-huevo-1', name: 'Huevo entero (revuelto o cocido)', serving_label: '1 pieza (50 g)', calories: 72, protein_g: 6.3, carbs_g: 0.4, fat_g: 4.8, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-huevos-3', name: 'Huevos revueltos (3 piezas)', serving_label: '3 huevos', calories: 216, protein_g: 18.9, carbs_g: 1.2, fat_g: 14.4, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-claras-100', name: 'Claras de huevo líquidas', serving_label: '100 ml (3 claras)', calories: 52, protein_g: 11.0, carbs_g: 0.7, fat_g: 0.2, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-yogurt-griego', name: 'Yogurt griego natural sin azúcar', brand: 'Chobani / Fage / Lala', serving_label: '150 g', calories: 90, protein_g: 15.0, carbs_g: 5.5, fat_g: 0.4, fiber_g: 0, category: 'Lácteos' },
+  { id: 'sys-queso-panela', name: 'Queso panela', serving_label: '100 g', calories: 195, protein_g: 18.0, carbs_g: 2.0, fat_g: 13.0, fiber_g: 0, category: 'Lácteos' },
+  { id: 'sys-requeson', name: 'Requesón natural', serving_label: '100 g', calories: 110, protein_g: 12.0, carbs_g: 3.0, fat_g: 5.0, fiber_g: 0, category: 'Lácteos' },
+  { id: 'sys-leche-light', name: 'Leche descremada / Light', serving_label: '1 taza (240 ml)', calories: 85, protein_g: 8.3, carbs_g: 12.0, fat_g: 0.3, fiber_g: 0, category: 'Lácteos' },
+  { id: 'sys-whey', name: 'Proteína Whey Isolate (1 scoop)', serving_label: '1 scoop (30 g)', calories: 115, protein_g: 25.0, carbs_g: 1.5, fat_g: 1.0, fiber_g: 0, category: 'Suplemento' },
+
+  // Carnes, Pollo y Pescados
+  { id: 'sys-pechuga-pollo', name: 'Pechuga de pollo a la plancha', serving_label: '150 g cocida', calories: 245, protein_g: 46.0, carbs_g: 0, fat_g: 5.4, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-muslo-pollo', name: 'Muslo de pollo sin piel', serving_label: '150 g cocido', calories: 268, protein_g: 36.0, carbs_g: 0, fat_g: 12.5, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-bistec-res', name: 'Bistec de res magro a la plancha', serving_label: '150 g cocido', calories: 265, protein_g: 40.0, carbs_g: 0, fat_g: 10.5, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-arrachera', name: 'Arrachera a la parrilla', serving_label: '150 g cocida', calories: 315, protein_g: 36.0, carbs_g: 1.5, fat_g: 18.0, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-atun-agua', name: 'Atún en agua (lata o sobre drenado)', serving_label: '1 sobre/lata (100 g)', calories: 105, protein_g: 23.0, carbs_g: 0, fat_g: 1.0, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-salmon', name: 'Salmón a la plancha', serving_label: '150 g', calories: 310, protein_g: 33.0, carbs_g: 0, fat_g: 19.0, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-tilapia', name: 'Filete de tilapia / pescado blanco', serving_label: '150 g', calories: 190, protein_g: 39.0, carbs_g: 0, fat_g: 3.5, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-jamon-pavo', name: 'Pechuga de pavo en rebanadas', serving_label: '100 g (4 rebanadas)', calories: 105, protein_g: 18.0, carbs_g: 3.0, fat_g: 2.0, fiber_g: 0, category: 'Proteína' },
+  { id: 'sys-chicharron-prensado', name: 'Chicharrón prensado', serving_label: '33 g', calories: 179, protein_g: 11.0, carbs_g: 0.5, fat_g: 14.5, fiber_g: 0, category: 'Proteína' },
+
+  // Leguminosas y Carbohidratos MX
+  { id: 'sys-frijoles-olla', name: 'Frijoles cocidos de la olla (sin grasa)', serving_label: '1 taza (175 g)', calories: 225, protein_g: 14.5, carbs_g: 40.0, fat_g: 0.9, fiber_g: 13.0, category: 'Carbohidrato' },
+  { id: 'sys-frijoles-refritos', name: 'Frijoles refritos caseros', serving_label: '1/2 taza (120 g)', calories: 185, protein_g: 7.5, carbs_g: 22.0, fat_g: 7.5, fiber_g: 6.5, category: 'Carbohidrato' },
+  { id: 'sys-lentejas', name: 'Lentejas cocidas', serving_label: '1 taza (198 g)', calories: 230, protein_g: 17.9, carbs_g: 39.9, fat_g: 0.8, fiber_g: 15.6, category: 'Carbohidrato' },
+  { id: 'sys-tortilla-maiz', name: 'Tortilla de maíz tradicional', serving_label: '1 pieza (30 g)', calories: 64, protein_g: 1.7, carbs_g: 13.5, fat_g: 0.8, fiber_g: 1.9, category: 'Carbohidrato' },
+  { id: 'sys-tostada-horneada', name: 'Tostadas horneadas (Susalia / Salmas)', serving_label: '2 piezas (22 g)', calories: 82, protein_g: 2.0, carbs_g: 16.5, fat_g: 1.0, fiber_g: 2.0, category: 'Carbohidrato' },
+  { id: 'sys-arroz-blanco', name: 'Arroz blanco cocido', serving_label: '1/2 taza (90 g)', calories: 117, protein_g: 2.4, carbs_g: 25.5, fat_g: 0.3, fiber_g: 0.4, category: 'Carbohidrato' },
+  { id: 'sys-avena', name: 'Avena en hojuelas cruda', serving_label: '1/2 taza (40 g)', calories: 152, protein_g: 5.4, carbs_g: 27.0, fat_g: 2.7, fiber_g: 4.0, category: 'Carbohidrato' },
+  { id: 'sys-papa-cocida', name: 'Papa cocida o al horno', serving_label: '1 pieza mediana (150 g)', calories: 130, protein_g: 3.0, carbs_g: 30.0, fat_g: 0.2, fiber_g: 3.0, category: 'Carbohidrato' },
+  { id: 'sys-pan-integral', name: 'Pan integral de caja', serving_label: '1 rebanada (28 g)', calories: 72, protein_g: 3.2, carbs_g: 12.5, fat_g: 1.1, fiber_g: 2.0, category: 'Carbohidrato' },
+
+  // Verduras
+  { id: 'sys-verduras-lahuerta', name: 'Guarnición de verduras (Brócoli, Coliflor, Zanahoria)', brand: 'La Huerta', serving_label: '250 g', calories: 75, protein_g: 4.5, carbs_g: 14.0, fat_g: 0.5, fiber_g: 6.5, category: 'Verdura' },
+  { id: 'sys-nopales', name: 'Nopales asados o cocidos', serving_label: '1 taza (150 g)', calories: 25, protein_g: 2.0, carbs_g: 5.0, fat_g: 0.2, fiber_g: 3.5, category: 'Verdura' },
+  { id: 'sys-ensalada-verde', name: 'Ensalada verde mixta (lechuga, pepino, jitomate)', serving_label: '1 plato grande (200 g)', calories: 35, protein_g: 2.0, carbs_g: 6.5, fat_g: 0.3, fiber_g: 3.0, category: 'Verdura' },
+  { id: 'sys-brocoli', name: 'Brócoli al vapor', serving_label: '1 taza (150 g)', calories: 52, protein_g: 4.0, carbs_g: 10.5, fat_g: 0.5, fiber_g: 4.5, category: 'Verdura' },
+  { id: 'sys-calabacitas', name: 'Calabacitas a la mexicana', serving_label: '1 taza (180 g)', calories: 45, protein_g: 2.2, carbs_g: 8.5, fat_g: 0.5, fiber_g: 2.5, category: 'Verdura' },
+
+  // Frutas
+  { id: 'sys-manzana', name: 'Manzana mediana', serving_label: '1 pieza (180 g)', calories: 95, protein_g: 0.5, carbs_g: 25.0, fat_g: 0.3, fiber_g: 4.4, category: 'Fruta' },
+  { id: 'sys-platano', name: 'Plátano mediano', serving_label: '1 pieza (118 g)', calories: 105, protein_g: 1.3, carbs_g: 27.0, fat_g: 0.4, fiber_g: 3.1, category: 'Fruta' },
+  { id: 'sys-frutos-rojos', name: 'Frutos rojos (fresa / mora / frambuesa)', serving_label: '1 taza (150 g)', calories: 65, protein_g: 1.2, carbs_g: 15.0, fat_g: 0.5, fiber_g: 4.5, category: 'Fruta' },
+  { id: 'sys-papaya', name: 'Papaya picada', serving_label: '1 taza (145 g)', calories: 62, protein_g: 0.7, carbs_g: 15.7, fat_g: 0.4, fiber_g: 2.5, category: 'Fruta' },
+
+  // Grasas Saludables y Aceites
+  { id: 'sys-aguacate-50', name: 'Aguacate', serving_label: '50 g (1/3 pieza)', calories: 80, protein_g: 1.0, carbs_g: 4.3, fat_g: 7.4, fiber_g: 3.4, category: 'Grasa' },
+  { id: 'sys-aceite-oliva', name: 'Aceite de oliva o aguacate', serving_label: '1 cucharada (14 g)', calories: 120, protein_g: 0, carbs_g: 0, fat_g: 14.0, fiber_g: 0, category: 'Grasa' },
+  { id: 'sys-spray-coco', name: 'Spray de coco / antiadherente', serving_label: '1 disparo (1 seg)', calories: 15, protein_g: 0, carbs_g: 0, fat_g: 1.5, fiber_g: 0, category: 'Grasa' },
+  { id: 'sys-almendras', name: 'Almendras o nueces naturales', serving_label: '28 g (puño chico)', calories: 164, protein_g: 6.0, carbs_g: 6.1, fat_g: 14.2, fiber_g: 3.5, category: 'Grasa' },
+  { id: 'sys-crema-cacahuate', name: 'Crema de cacahuate sin azúcar', serving_label: '1 cucharada (16 g)', calories: 95, protein_g: 4.0, carbs_g: 3.2, fat_g: 8.0, fiber_g: 1.3, category: 'Grasa' },
+
+  // Comidas Rápidas / Taquería / Bebidas
+  { id: 'sys-taco-bistec', name: 'Taco de bistec o asada (tortilla normal)', serving_label: '1 taco', calories: 155, protein_g: 12.0, carbs_g: 14.0, fat_g: 5.5, fiber_g: 2.0, category: 'Comida Fuera' },
+  { id: 'sys-taco-pastor', name: 'Taco al pastor (tortilla normal)', serving_label: '1 taco', calories: 165, protein_g: 10.5, carbs_g: 15.0, fat_g: 6.8, fiber_g: 2.0, category: 'Comida Fuera' },
+  { id: 'sys-cafe-negro', name: 'Café americano negro sin azúcar', serving_label: '1 taza (240 ml)', calories: 5, protein_g: 0.3, carbs_g: 0, fat_g: 0, fiber_g: 0, category: 'Bebida' },
+  { id: 'sys-cerveza-light', name: 'Cerveza light (355 ml)', serving_label: '1 lata/botella', calories: 95, protein_g: 0.7, carbs_g: 4.5, fat_g: 0, fiber_g: 0, category: 'Bebida' },
+  { id: 'sys-cerveza-normal', name: 'Cerveza regular (355 ml)', serving_label: '1 lata/botella', calories: 150, protein_g: 1.6, carbs_g: 13.0, fat_g: 0, fiber_g: 0, category: 'Bebida' },
+];
+
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + deltaDays);
+  return getLocalDateKey(dt);
+}
+
+export function formatFriendlyDate(dateKey: string): string {
+  const today = getLocalDateKey();
+  if (dateKey === today) return 'Hoy';
+  if (dateKey === shiftDateKey(today, -1)) return 'Ayer';
+  if (dateKey === shiftDateKey(today, 1)) return 'Mañana';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+export function calculateMacroTargets(goal: Pick<LocalNutritionGoal, 'daily_calories' | 'carbs_pct' | 'fat_pct' | 'protein_pct'>) {
+  return {
+    carbs_g: Math.round((goal.daily_calories * (goal.carbs_pct / 100)) / 4),
+    fat_g: Math.round((goal.daily_calories * (goal.fat_pct / 100)) / 9),
+    protein_g: Math.round((goal.daily_calories * (goal.protein_pct / 100)) / 4),
+  };
+}
+
+export function calculateMacroPercentages(carbsG: number, fatG: number, proteinG: number) {
+  const cKcal = Math.max(0, carbsG) * 4;
+  const fKcal = Math.max(0, fatG) * 9;
+  const pKcal = Math.max(0, proteinG) * 4;
+  const total = cKcal + fKcal + pKcal;
+  if (total <= 0) {
+    return { carbs_pct: 0, fat_pct: 0, protein_pct: 0 };
+  }
+  const carbs_pct = Math.round((cKcal / total) * 100);
+  const fat_pct = Math.round((fKcal / total) * 100);
+  const protein_pct = Math.max(0, 100 - carbs_pct - fat_pct);
+  return { carbs_pct, fat_pct, protein_pct };
+}
+
+export function calculateRecommendedGoal(params: {
+  weightKg: number;
+  heightCm: number;
+  ageYears: number;
+  gender: string;
+  activityLevel: LocalNutritionGoal['activity_level'];
+  goalType: LocalNutritionGoal['goal_type'];
+}) {
+  const { weightKg, heightCm, ageYears, gender, activityLevel, goalType } = params;
+  const base = 10 * weightKg + 6.25 * heightCm - 5 * ageYears;
+  const isMale = gender.toLowerCase().startsWith('h') || gender.toLowerCase().startsWith('m') && !gender.toLowerCase().includes('muj');
+  const tmb = isMale ? base + 5 : base - 161;
+
+  const activityMult: Record<LocalNutritionGoal['activity_level'], number> = {
+    sedentario: 1.2,
+    ligero: 1.375,
+    moderado: 1.55,
+    alto: 1.725,
+  };
+  const tdee = tmb * activityMult[activityLevel];
+
+  const goalAdjust: Record<LocalNutritionGoal['goal_type'], number> = {
+    deficit_moderado: 0.80,
+    deficit_suave: 0.85,
+    mantenimiento: 1.0,
+    superavit: 1.12,
+  };
+  const floor = tmb * 1.05;
+  const rawTarget = tdee * goalAdjust[goalType];
+  const daily_calories = Math.round(goalType === 'mantenimiento' ? rawTarget : Math.max(floor, rawTarget));
+
+  // Reparto balanceado de Director de Nutrición (proteína alta ~30-35%, grasas ~28-30%, carbs resto)
+  const protein_pct = goalType.startsWith('deficit') ? 32 : 28;
+  const fat_pct = 28;
+  const carbs_pct = 100 - protein_pct - fat_pct;
+
+  return {
+    tmb: Math.round(tmb),
+    tdee: Math.round(tdee),
+    daily_calories,
+    carbs_pct,
+    fat_pct,
+    protein_pct,
+  };
+}
+
+export function toLocalFoodItem(seed: CatalogFoodSeed): LocalFoodItem {
+  const now = new Date().toISOString();
+  return {
+    ...seed,
+    user_id: 'system',
+    is_custom: 0,
+    deleted: 0,
+    created_at: now,
+    updated_at: now,
+    synced: 1,
+  };
+}

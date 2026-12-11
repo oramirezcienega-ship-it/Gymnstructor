@@ -114,5 +114,62 @@ ALTER TABLE public.body_metrics ADD COLUMN IF NOT EXISTS visceral_fat NUMERIC DE
 ALTER TABLE public.body_metrics ADD COLUMN IF NOT EXISTS body_age NUMERIC DEFAULT 0.0;
 ALTER TABLE public.exercises ADD COLUMN IF NOT EXISTS order_index INTEGER DEFAULT 0;
 
+-- ============================================================================
+-- MÓDULO DE NUTRICIÓN (Estilo MyFitnessPal / Director de Nutrición)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.nutrition_goals (
+    id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    daily_calories INTEGER NOT NULL DEFAULT 2000,
+    carbs_pct INTEGER NOT NULL DEFAULT 35,
+    fat_pct INTEGER NOT NULL DEFAULT 30,
+    protein_pct INTEGER NOT NULL DEFAULT 35,
+    goal_type TEXT NOT NULL DEFAULT 'deficit_suave',
+    activity_level TEXT NOT NULL DEFAULT 'ligero',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.food_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    name TEXT NOT NULL,
+    brand TEXT,
+    serving_label TEXT NOT NULL DEFAULT '1 porción',
+    calories NUMERIC NOT NULL DEFAULT 0,
+    protein_g NUMERIC NOT NULL DEFAULT 0,
+    carbs_g NUMERIC NOT NULL DEFAULT 0,
+    fat_g NUMERIC NOT NULL DEFAULT 0,
+    fiber_g NUMERIC NOT NULL DEFAULT 0,
+    category TEXT NOT NULL DEFAULT 'Personalizado',
+    deleted BOOLEAN DEFAULT false NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.food_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    log_date DATE NOT NULL,
+    meal_type TEXT NOT NULL,
+    food_id TEXT NOT NULL,
+    food_name TEXT NOT NULL,
+    serving_label TEXT NOT NULL DEFAULT '1 porción',
+    servings NUMERIC NOT NULL DEFAULT 1,
+    calories NUMERIC NOT NULL DEFAULT 0,
+    protein_g NUMERIC NOT NULL DEFAULT 0,
+    carbs_g NUMERIC NOT NULL DEFAULT 0,
+    fat_g NUMERIC NOT NULL DEFAULT 0,
+    fiber_g NUMERIC NOT NULL DEFAULT 0,
+    deleted BOOLEAN DEFAULT false NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TRIGGER update_nutrition_goals_updated_at BEFORE UPDATE ON public.nutrition_goals FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_food_items_updated_at BEFORE UPDATE ON public.food_items FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_food_logs_updated_at BEFORE UPDATE ON public.food_logs FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
 
 

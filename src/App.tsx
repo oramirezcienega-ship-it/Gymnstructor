@@ -6,6 +6,7 @@ import { useSync } from './hooks/useSync';
 import { supabase } from './supabaseClient';
 import { ProgressView } from './components/ProgressView';
 import { WorkoutHistoryView } from './components/WorkoutHistoryView';
+import { NutritionView } from './components/NutritionView';
 import { CARDIO_MINUTES, CARDIO_MUSCLE_GROUP, estimateRoutineCalories, isCardioExercise } from './utils/calories';
 import {
   Flame,
@@ -36,7 +37,8 @@ import {
   ArrowRight,
   Zap,
   ChevronRight,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Utensils
 } from 'lucide-react';
 
 const getExerciseImage = (name: string): string | null => {
@@ -269,7 +271,7 @@ function App() {
     user?.email || null,
     user?.user_metadata?.name || null
   );
-  const [view, setView] = useState<'dashboard' | 'edit_routine' | 'workout' | 'history' | 'progress' | 'community'>(() => {
+  const [view, setView] = useState<'dashboard' | 'edit_routine' | 'workout' | 'history' | 'progress' | 'community' | 'nutrition'>(() => {
     return getSavedActiveWorkout() ? 'workout' : 'dashboard';
   });
 
@@ -2133,6 +2135,16 @@ function App() {
                   <TrendingUp className="w-4 h-4" /> Progreso
                 </button>
                 <button
+                  onClick={() => setView('nutrition')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    view === 'nutrition'
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Utensils className="w-4 h-4" /> Nutrición
+                </button>
+                <button
                   onClick={() => setView('community')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     view === 'community'
@@ -3610,6 +3622,19 @@ function App() {
             isOnline={isOnline}
           />
         )}
+
+        {/* 5B. NUTRICIÓN VIEW (ESTILO MYFITNESSPAL) */}
+        {view === 'nutrition' && (
+          <NutritionView
+            currentUserId={currentUserId}
+            userHeight={userHeight}
+            userGender={userGender}
+            userBirthDate={userBirthDate}
+            bodyMetrics={bodyMetrics || []}
+            triggerSync={triggerSync}
+            isOnline={isOnline}
+          />
+        )}
         {/* 6. VISTA DE COMUNIDAD */}
         {view === 'community' && (
           <div className="space-y-6">
@@ -3701,9 +3726,9 @@ function App() {
       </main>
 
       {/* BOTTOM NAVIGATION BAR (Persistente en vistas principales) */}
-      {(view === 'dashboard' || view === 'progress' || view === 'history' || view === 'community') && (
+      {(view === 'dashboard' || view === 'progress' || view === 'nutrition' || view === 'history' || view === 'community') && (
         <nav 
-          className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-950/90 backdrop-blur-lg border-t border-slate-900 px-6 py-2 flex items-center justify-around z-30"
+          className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-950/90 backdrop-blur-lg border-t border-slate-900 px-4 py-2 flex items-center justify-around z-30"
           style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         >
           <button
@@ -3724,6 +3749,16 @@ function App() {
           >
             <TrendingUp className="w-5 h-5" />
             <span className="text-[10px] font-bold">Progreso</span>
+          </button>
+
+          <button
+            onClick={() => setView('nutrition')}
+            className={`flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${
+              view === 'nutrition' ? 'text-emerald-400' : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <Utensils className="w-5 h-5" />
+            <span className="text-[10px] font-bold">Nutrición</span>
           </button>
 
           {workoutRoutine && (
