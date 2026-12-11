@@ -2112,7 +2112,7 @@ function App() {
             </div>
 
             {/* Navegación Desktop */}
-            {(view === 'dashboard' || view === 'progress' || view === 'history' || view === 'community') && (
+            {(view === 'dashboard' || view === 'progress' || view === 'nutrition' || view === 'history' || view === 'community') && (
               <nav className="hidden md:flex items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl">
                 <button
                   onClick={() => setView('dashboard')}
