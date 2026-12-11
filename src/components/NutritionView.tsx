@@ -24,7 +24,9 @@ import type {
   MealType,
 } from '../db/db';
 import {
+  DIRECTOR_OPTIMAL_PLAN_PRESET,
   SYSTEM_FOOD_CATALOG,
+  TODAY_MFP_BREAKFAST_PRESET,
   calculateMacroPercentages,
   calculateMacroTargets,
   calculateRecommendedGoal,
@@ -33,6 +35,7 @@ import {
   shiftDateKey,
   toLocalFoodItem,
 } from '../utils/nutrition';
+import type { PresetMealEntry } from '../utils/nutrition';
 
 interface NutritionViewProps {
   currentUserId: string | null;
@@ -155,11 +158,11 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
   > = useMemo(() => {
     if (userGoal) return userGoal;
     return {
-      daily_calories: 2000,
-      carbs_pct: 40,
-      fat_pct: 28,
-      protein_pct: 32,
-      goal_type: 'deficit_suave',
+      daily_calories: 1950,
+      carbs_pct: 35,
+      fat_pct: 32,
+      protein_pct: 33,
+      goal_type: 'deficit_moderado',
       activity_level: 'ligero',
     };
   }, [userGoal]);
@@ -322,6 +325,49 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     }));
     await db.food_logs.bulkAdd(clones);
     if (isOnline) triggerSync();
+  };
+
+  const insertPresetEntries = async (entries: PresetMealEntry[]) => {
+    if (!currentUserId) return;
+    const now = new Date().toISOString();
+    const rows: LocalFoodLog[] = entries.map((e) => ({
+      id: crypto.randomUUID(),
+      user_id: currentUserId,
+      log_date: selectedDate,
+      meal_type: e.meal_type,
+      food_id: e.food_id,
+      food_name: e.food_name,
+      serving_label: e.serving_label,
+      servings: e.servings,
+      calories: e.calories,
+      protein_g: e.protein_g,
+      carbs_g: e.carbs_g,
+      fat_g: e.fat_g,
+      fiber_g: e.fiber_g,
+      deleted: 0,
+      created_at: now,
+      updated_at: now,
+      synced: 0,
+    }));
+    await db.food_logs.bulkAdd(rows);
+    if (isOnline) triggerSync();
+  };
+
+  const hasBreakfastToday = dayLogs.some((l) => l.meal_type === 'desayuno');
+  const hasRestOfDayToday = dayLogs.some((l) => l.meal_type !== 'desayuno');
+
+  const handleLoadMfpBreakfast = async () => {
+    await insertPresetEntries(TODAY_MFP_BREAKFAST_PRESET);
+  };
+
+  const handleLoadDirectorPlan = async () => {
+    if (hasBreakfastToday) {
+      await insertPresetEntries(
+        DIRECTOR_OPTIMAL_PLAN_PRESET.filter((e) => e.meal_type !== 'desayuno')
+      );
+    } else {
+      await insertPresetEntries(DIRECTOR_OPTIMAL_PLAN_PRESET);
+    }
   };
 
   const handleCreateCustomFood = async (e: React.FormEvent) => {
@@ -610,6 +656,40 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
 
       {/* SECCIONES DE COMIDAS (Desayuno, Almuerzo, Cena, Snacks) */}
       <div className="space-y-3">
+        <div className="bg-emerald-950/25 border border-emerald-500/25 rounded-2xl p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
+                Plan del Director · Meta {effectiveGoal.daily_calories} kcal
+              </h3>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {!hasBreakfastToday && (
+                <button
+                  onClick={handleLoadMfpBreakfast}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold cursor-pointer transition-all"
+                >
+                  + Cargar mi desayuno de hoy (1,030 cal)
+                </button>
+              )}
+              {!hasRestOfDayToday && (
+                <button
+                  onClick={handleLoadDirectorPlan}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-black cursor-pointer transition-all"
+                >
+                  {hasBreakfastToday
+                    ? '+ Cargar comida, snack y cena sugeridos'
+                    : '+ Cargar plan completo del día'}
+                </button>
+              )}
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-300 leading-relaxed">
+            <strong className="text-white">Guía anti-grasa visceral:</strong> Comida (~600 kcal: 180g pollo/bistec + ensalada + 2 tortillas + 1/2 taza arroz) · Tarde (~180 kcal: Whey o yogurt griego + frutos rojos) · Cena sin harinas (~400 kcal: 2 atunes/panela + nopales + 2 tostadas horneadas + 1/3 aguacate).
+          </p>
+        </div>
+
         <div className="flex items-center justify-between px-1">
           <h3 className="text-base font-bold text-white">Comidas</h3>
           <span className="text-xs text-slate-400">Sin anuncios · 100% offline-first</span>
