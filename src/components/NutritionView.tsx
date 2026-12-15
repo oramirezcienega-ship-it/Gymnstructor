@@ -27,6 +27,7 @@ import {
   DIRECTOR_OPTIMAL_PLAN_PRESET,
   SYSTEM_FOOD_CATALOG,
   TODAY_MFP_BREAKFAST_PRESET,
+  WEEK_PLAN_DEC_15_18,
   calculateMacroPercentages,
   calculateMacroTargets,
   calculateRecommendedGoal,
@@ -370,6 +371,73 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     }
   };
 
+  const [weekPlanLoadedMsg, setWeekPlanLoadedMsg] = useState<string | null>(null);
+
+  const handleLoadWeekPlanDec15To18 = async () => {
+    if (!currentUserId) return;
+    const now = new Date().toISOString();
+    const toInsert: LocalFoodLog[] = [];
+
+    for (const [dateKey, entries] of Object.entries(WEEK_PLAN_DEC_15_18)) {
+      const existingForDate = await db.food_logs
+        .where('[user_id+log_date]')
+        .equals([currentUserId, dateKey])
+        .and((l) => l.deleted === 0)
+        .toArray();
+      const existingMeals = new Set(existingForDate.map((l) => l.meal_type));
+
+      for (const e of entries) {
+        if (existingMeals.has(e.meal_type)) continue;
+        toInsert.push({
+          id: crypto.randomUUID(),
+          user_id: currentUserId,
+          log_date: dateKey,
+          meal_type: e.meal_type,
+          food_id: e.food_id,
+          food_name: e.food_name,
+          serving_label: e.serving_label,
+          servings: e.servings,
+          calories: e.calories,
+          protein_g: e.protein_g,
+          carbs_g: e.carbs_g,
+          fat_g: e.fat_g,
+          fiber_g: e.fiber_g,
+          deleted: 0,
+          created_at: now,
+          updated_at: now,
+          synced: 0,
+        });
+      }
+    }
+
+    if (toInsert.length > 0) {
+      await db.food_logs.bulkAdd(toInsert);
+    }
+
+    if (!userGoal) {
+      await db.nutrition_goals.put({
+        id: currentUserId,
+        user_id: currentUserId,
+        daily_calories: 1950,
+        carbs_pct: 35,
+        fat_pct: 32,
+        protein_pct: 33,
+        goal_type: 'deficit_moderado',
+        activity_level: 'ligero',
+        created_at: now,
+        updated_at: now,
+        synced: 0,
+      });
+    }
+
+    setWeekPlanLoadedMsg(
+      toInsert.length > 0
+        ? `¡Listo! Se cargaron ${toInsert.length} alimentos del Mar 15 al Vie 18 Dic.`
+        : 'Tu dieta del Mar 15 al Vie 18 Dic ya estaba cargada.'
+    );
+    if (isOnline) triggerSync();
+  };
+
   const handleCreateCustomFood = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUserId || !customName.trim()) return;
@@ -665,6 +733,12 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
               </h3>
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                onClick={handleLoadWeekPlanDec15To18}
+                className="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-black cursor-pointer transition-all"
+              >
+                + Cargar Dieta Mar 15 – Vie 18 Dic
+              </button>
               {!hasBreakfastToday && (
                 <button
                   onClick={handleLoadMfpBreakfast}
@@ -685,6 +759,11 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
               )}
             </div>
           </div>
+          {weekPlanLoadedMsg && (
+            <p className="text-[11px] font-bold text-sky-300 bg-sky-950/50 border border-sky-500/30 rounded-xl px-3 py-1.5">
+              {weekPlanLoadedMsg}
+            </p>
+          )}
           <p className="text-[11px] text-slate-300 leading-relaxed">
             <strong className="text-white">Guía anti-grasa visceral:</strong> Comida (~600 kcal: 180g pollo/bistec + ensalada + 2 tortillas + 1/2 taza arroz) · Tarde (~180 kcal: Whey o yogurt griego + frutos rojos) · Cena sin harinas (~400 kcal: 2 atunes/panela + nopales + 2 tostadas horneadas + 1/3 aguacate).
           </p>
