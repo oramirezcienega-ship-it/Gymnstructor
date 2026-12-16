@@ -259,29 +259,31 @@ export const WEEK_PLAN_DEC_15_18: Record<string, PresetMealEntry[]> = {
     { meal_type: 'cena', food_id: 'sys-aguacate-50', food_name: 'Aguacate', serving_label: '50 g (1/3 pieza)', servings: 0.9, calories: 72, protein_g: 0.9, carbs_g: 3.9, fat_g: 6.7, fiber_g: 3.1 },
   ],
 
-  // MIÉRCOLES 16 DIC (~1,910 kcal | 162 g Prot)
+  // MIÉRCOLES 16 DIC (~1,825 kcal | 173 g Prot) — Inventario real del súper
   '2026-12-16': [
-    // Desayuno Claras San Juan + Panela + Papaya + Verduras (~480 cal)
-    { meal_type: 'desayuno', food_id: 'sys-claras-100', food_name: 'Claras de huevo líquidas (San Juan)', serving_label: '100 ml (3 claras)', servings: 2.5, calories: 130, protein_g: 27.5, carbs_g: 1.8, fat_g: 0.5, fiber_g: 0 },
-    { meal_type: 'desayuno', food_id: 'sys-queso-panela', food_name: 'Queso panela', serving_label: '100 g', servings: 0.6, calories: 117, protein_g: 10.8, carbs_g: 1.2, fat_g: 7.8, fiber_g: 0 },
-    { meal_type: 'desayuno', food_id: 'sys-verduras-lahuerta', food_name: 'Guarnición de verduras (Brócoli, Coliflor, Zanahoria)', serving_label: '250 g', servings: 1, calories: 75, protein_g: 4.5, carbs_g: 14.0, fat_g: 0.5, fiber_g: 6.5 },
+    // Desayuno (466 cal)
+    { meal_type: 'desayuno', food_id: 'sys-claras-100', food_name: 'Claras de huevo líquidas (San Juan)', serving_label: '100 ml', servings: 2, calories: 104, protein_g: 22.0, carbs_g: 1.4, fat_g: 0.4, fiber_g: 0 },
+    { meal_type: 'desayuno', food_id: 'sys-huevo-1', food_name: 'Huevo entero (revuelto o cocido)', serving_label: '1 pieza (50 g)', servings: 1, calories: 72, protein_g: 6.3, carbs_g: 0.4, fat_g: 4.8, fiber_g: 0 },
     { meal_type: 'desayuno', food_id: 'sys-aceite-oliva', food_name: 'Aceite de oliva o aguacate', serving_label: '1 cucharada (14 g)', servings: 0.5, calories: 60, protein_g: 0, carbs_g: 0, fat_g: 7.0, fiber_g: 0 },
-    { meal_type: 'desayuno', food_id: 'sys-papaya', food_name: 'Papaya picada', serving_label: '1 taza (145 g)', servings: 1.5, calories: 93, protein_g: 1.1, carbs_g: 23.6, fat_g: 0.6, fiber_g: 3.8 },
-    // Comida (~625 cal)
-    { meal_type: 'almuerzo', food_id: 'sys-atun-agua', food_name: 'Atún en agua (lata o sobre drenado)', serving_label: '1 sobre/lata (100 g)', servings: 2, calories: 210, protein_g: 46.0, carbs_g: 0, fat_g: 2.0, fiber_g: 0 },
-    { meal_type: 'almuerzo', food_id: 'sys-frijoles-olla', food_name: 'Frijoles cocidos de la olla (sin grasa)', serving_label: '1 taza (175 g)', servings: 0.75, calories: 169, protein_g: 10.9, carbs_g: 30.0, fat_g: 0.7, fiber_g: 9.8 },
+    { meal_type: 'desayuno', food_id: 'sys-nopales', food_name: 'Nopales asados o cocidos + Espinacas', serving_label: '1 taza + 1 puño', servings: 1, calories: 37, protein_g: 2.8, carbs_g: 6.5, fat_g: 0.3, fiber_g: 4.5 },
+    { meal_type: 'desayuno', food_id: 'sys-frijoles-olla', food_name: 'Frijoles cocidos de la olla (sin grasa)', serving_label: '1 taza (175 g)', servings: 0.5, calories: 113, protein_g: 7.3, carbs_g: 20.0, fat_g: 0.5, fiber_g: 6.5 },
+    { meal_type: 'desayuno', food_id: 'sys-aguacate-50', food_name: 'Aguacate', serving_label: '50 g (1/3 pieza)', servings: 1, calories: 80, protein_g: 1.0, carbs_g: 4.3, fat_g: 7.4, fiber_g: 3.4 },
+    // Comida (~655 cal)
+    { meal_type: 'almuerzo', food_id: 'sys-pechuga-pollo', food_name: 'Pechuga de pollo a la plancha', serving_label: '150 g cocida', servings: 1.2, calories: 294, protein_g: 55.2, carbs_g: 0, fat_g: 6.5, fiber_g: 0 },
+    { meal_type: 'almuerzo', food_id: 'sys-frijoles-olla', food_name: 'Frijoles cocidos de la olla (sin grasa)', serving_label: '1 taza (175 g)', servings: 0.5, calories: 113, protein_g: 7.3, carbs_g: 20.0, fat_g: 0.5, fiber_g: 6.5 },
     { meal_type: 'almuerzo', food_id: 'sys-tortilla-maiz', food_name: 'Tortilla de maíz tradicional', serving_label: '1 pieza (30 g)', servings: 2, calories: 128, protein_g: 3.4, carbs_g: 27.0, fat_g: 1.6, fiber_g: 3.8 },
-    { meal_type: 'almuerzo', food_id: 'sys-ensalada-verde', food_name: 'Ensalada verde mixta (lechuga, pepino, jitomate)', serving_label: '1 plato grande (200 g)', servings: 1, calories: 35, protein_g: 2.0, carbs_g: 6.5, fat_g: 0.3, fiber_g: 3.0 },
+    { meal_type: 'almuerzo', food_id: 'sys-calabacitas', food_name: 'Calabacitas / Chayote cocidos', serving_label: '1 taza (180 g)', servings: 1, calories: 40, protein_g: 2.0, carbs_g: 8.0, fat_g: 0.4, fiber_g: 2.5 },
     { meal_type: 'almuerzo', food_id: 'sys-aguacate-50', food_name: 'Aguacate', serving_label: '50 g (1/3 pieza)', servings: 1, calories: 80, protein_g: 1.0, carbs_g: 4.3, fat_g: 7.4, fiber_g: 3.4 },
-    // Snack tarde (~390 cal)
-    { meal_type: 'snack', food_id: 'sys-yogurt-griego', food_name: 'Yogurt griego natural deslactosado sin azúcar', serving_label: '150 g', servings: 1.2, calories: 108, protein_g: 18.0, carbs_g: 6.6, fat_g: 0.5, fiber_g: 0 },
-    { meal_type: 'snack', food_id: 'sys-platano', food_name: 'Plátano mediano', serving_label: '1 pieza (118 g)', servings: 1, calories: 105, protein_g: 1.3, carbs_g: 27.0, fat_g: 0.4, fiber_g: 3.1 },
-    { meal_type: 'snack', food_id: 'sys-almendras', food_name: 'Almendras o nueces naturales', serving_label: '28 g (puño chico)', servings: 1, calories: 164, protein_g: 6.0, carbs_g: 6.1, fat_g: 14.2, fiber_g: 3.5 },
-    // Cena (~415 cal)
-    { meal_type: 'cena', food_id: 'sys-jamon-pavo', food_name: 'Pechuga de pavo en rebanadas', serving_label: '100 g (4 rebanadas)', servings: 1.5, calories: 158, protein_g: 27.0, carbs_g: 4.5, fat_g: 3.0, fiber_g: 0 },
-    { meal_type: 'cena', food_id: 'sys-queso-panela', food_name: 'Queso panela', serving_label: '100 g', servings: 0.8, calories: 156, protein_g: 14.4, carbs_g: 1.6, fat_g: 10.4, fiber_g: 0 },
-    { meal_type: 'cena', food_id: 'sys-nopales', food_name: 'Nopales asados o cocidos', serving_label: '1 taza (150 g)', servings: 1, calories: 25, protein_g: 2.0, carbs_g: 5.0, fat_g: 0.2, fiber_g: 3.5 },
-    { meal_type: 'cena', food_id: 'sys-tostada-horneada', food_name: 'Tostadas horneadas (Susalia / Salmas)', serving_label: '2 piezas (22 g)', servings: 1, calories: 82, protein_g: 2.0, carbs_g: 16.5, fat_g: 1.0, fiber_g: 2.0 },
+    // Snack 4:30-5:00 PM (~277 cal)
+    { meal_type: 'snack', food_id: 'sys-yogurt-griego', food_name: 'Yogurt Alpura Griego Deslactosado Sin Azúcar', serving_label: '150 g (4-5 cdas)', servings: 1, calories: 90, protein_g: 15.0, carbs_g: 5.5, fat_g: 0.4, fiber_g: 0 },
+    { meal_type: 'snack', food_id: 'sys-frutos-rojos', food_name: 'Fresas frescas', serving_label: '1 taza (150 g)', servings: 1, calories: 50, protein_g: 1.0, carbs_g: 11.5, fat_g: 0.4, fiber_g: 3.0 },
+    { meal_type: 'snack', food_id: 'sys-almendras', food_name: 'Almendras Okko sin sal', serving_label: '28 g', servings: 0.65, calories: 107, protein_g: 3.9, carbs_g: 4.0, fat_g: 9.2, fiber_g: 2.3 },
+    { meal_type: 'snack', food_id: 'sys-ensalada-verde', food_name: 'Jícama / Pepino picado (sin chile ni limón)', serving_label: '1 taza', servings: 1, calories: 30, protein_g: 0.8, carbs_g: 7.0, fat_g: 0.1, fiber_g: 3.0 },
+    // Cena 7:00-7:30 PM (~397 cal)
+    { meal_type: 'cena', food_id: 'sys-atun-agua', food_name: 'Atún en agua (lata o sobre drenado)', serving_label: '1 sobre/lata (100 g)', servings: 2, calories: 210, protein_g: 46.0, carbs_g: 0, fat_g: 2.0, fiber_g: 0 },
+    { meal_type: 'cena', food_id: 'sys-nopales', food_name: 'Nopales asados o cocidos + Espinacas', serving_label: '1 taza + 1 puño', servings: 1, calories: 37, protein_g: 2.8, carbs_g: 6.5, fat_g: 0.3, fiber_g: 4.5 },
+    { meal_type: 'cena', food_id: 'sys-tostada-horneada', food_name: 'Tostaditas Salmas (1 paquetito = 3 pzas)', serving_label: '1 paquetito (18 g)', servings: 1, calories: 70, protein_g: 1.8, carbs_g: 14.0, fat_g: 0.8, fiber_g: 1.5 },
+    { meal_type: 'cena', food_id: 'sys-aguacate-50', food_name: 'Aguacate', serving_label: '50 g (1/3 pieza)', servings: 1, calories: 80, protein_g: 1.0, carbs_g: 4.3, fat_g: 7.4, fiber_g: 3.4 },
   ],
 
   // JUEVES 17 DIC (~1,920 kcal | 164 g Prot)
