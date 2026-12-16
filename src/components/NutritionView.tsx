@@ -305,44 +305,10 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     if (isOnline) triggerSync();
   };
 
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
-  };
-
   const handleDeleteLog = async (logId: string) => {
     const now = new Date().toISOString();
     await db.food_logs.update(logId, { deleted: 1, updated_at: now, synced: 0 });
     if (isOnline) triggerSync();
-  };
-
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
   };
 
   const handleCopyMealFromYesterday = async (mealType: MealType) => {
@@ -360,23 +326,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     }));
     await db.food_logs.bulkAdd(clones);
     if (isOnline) triggerSync();
-  };
-
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
   };
 
   const insertPresetEntries = async (entries: PresetMealEntry[]) => {
@@ -405,23 +354,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     if (isOnline) triggerSync();
   };
 
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
-  };
-
   const hasBreakfastToday = dayLogs.some((l) => l.meal_type === 'desayuno');
   const hasRestOfDayToday = dayLogs.some((l) => l.meal_type !== 'desayuno');
 
@@ -440,6 +372,23 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
   };
 
   const [weekPlanLoadedMsg, setWeekPlanLoadedMsg] = useState<string | null>(null);
+
+  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
+
+  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
+    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
+    const now = new Date().toISOString();
+    const existing = await db.food_logs
+      .where('[user_id+log_date]')
+      .equals([currentUserId, selectedDate])
+      .and((l) => l.deleted === 0)
+      .toArray();
+    for (const item of existing) {
+      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
+    }
+    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
+    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
+  };
 
   const handleLoadWeekPlanDec15To18 = async () => {
     if (!currentUserId) return;
@@ -506,23 +455,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     if (isOnline) triggerSync();
   };
 
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
-  };
-
   const handleCreateCustomFood = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUserId || !customName.trim()) return;
@@ -556,23 +488,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     setSelectedFood(newItem);
     setServingsInput('1');
     if (isOnline) triggerSync();
-  };
-
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
   };
 
   const handleAutoCalculateGoals = (
@@ -620,23 +535,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
     await db.nutrition_goals.put(record);
     setShowGoalsModal(false);
     if (isOnline) triggerSync();
-  };
-
-  const hasUpdatedPresetForSelectedDate = Boolean(WEEK_PLAN_DEC_15_18[selectedDate]);
-
-  const handleReplaceSelectedDateWithUpdatedPlan = async () => {
-    if (!currentUserId || !WEEK_PLAN_DEC_15_18[selectedDate]) return;
-    const now = new Date().toISOString();
-    const existing = await db.food_logs
-      .where('[user_id+log_date]')
-      .equals([currentUserId, selectedDate])
-      .and((l) => l.deleted === 0)
-      .toArray();
-    for (const item of existing) {
-      await db.food_logs.update(item.id, { deleted: 1, updated_at: now, synced: 0 });
-    }
-    await insertPresetEntries(WEEK_PLAN_DEC_15_18[selectedDate]);
-    setWeekPlanLoadedMsg(`¡Menú del ${formatFriendlyDate(selectedDate)} actualizado con tu inventario real!`);
   };
 
   const proteinRemaining = Math.max(0, Math.round(macroTargets.protein_g - dayTotals.protein_g));
