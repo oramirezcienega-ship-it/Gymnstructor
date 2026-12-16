@@ -12,6 +12,7 @@ export function useSync(
   const [pendingCount, setPendingCount] = useState(0);
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncInProgressRef = useRef(false);
+  const nutritionTablesReadyRef = useRef(true);
 
   const isDuplicateKeyError = (err: any) =>
     Boolean(err && (err.code === '23505' || err.message?.includes('duplicate key') || err.message?.includes('unique constraint')));
@@ -53,7 +54,8 @@ export function useSync(
     const pFoodItems = await db.food_items.where('synced').equals(0).count();
     const pFoodLogs = await db.food_logs.where('synced').equals(0).count();
 
-    setPendingCount(pProfiles + pRoutines + pExercises + pLogs + pMetrics + pNutriGoals + pFoodItems + pFoodLogs);
+    const nutritionPending = nutritionTablesReadyRef.current ? (pNutriGoals + pFoodItems + pFoodLogs) : 0;
+    setPendingCount(pProfiles + pRoutines + pExercises + pLogs + pMetrics + nutritionPending);
   }, [currentUserId]);
 
   // Subir cambios locales del usuario actual a Supabase
@@ -600,7 +602,12 @@ export function useSync(
           created_at: g.created_at,
           updated_at: g.updated_at,
         });
-        if (!error) await db.nutrition_goals.update(g.id, { synced: 1 });
+        if (!error) {
+          nutritionTablesReadyRef.current = true;
+          await db.nutrition_goals.update(g.id, { synced: 1 });
+        } else if (error.code === 'PGRST205' || error.message?.includes('Could not find the table')) {
+          nutritionTablesReadyRef.current = false;
+        }
       }
 
       const unsyncedFoods = await db.food_items
@@ -656,8 +663,11 @@ export function useSync(
           updated_at: l.updated_at,
         });
         if (!error) {
+          nutritionTablesReadyRef.current = true;
           if (l.deleted === 1) await db.food_logs.delete(l.id);
           else await db.food_logs.update(l.id, { synced: 1 });
+        } else if (error.code === 'PGRST205' || error.message?.includes('Could not find the table')) {
+          nutritionTablesReadyRef.current = false;
         }
       }
     } catch (nutriPushErr) {
@@ -670,11 +680,11 @@ export function useSync(
   }, [currentUserId, currentUserEmail, currentUserName]);
 
   // Descargar cambios desde el servidor
-  const pullServerChanges = useCallback(async () => {
+  const pullServerChanges = useCallback(async (force = false) => {
     if (!currentUserId) return;
 
     const lastSyncKey = `last_sync_timestamp_${currentUserId}`;
-    const lastSync = localStorage.getItem(lastSyncKey) || new Date(0).toISOString();
+    const lastSync = force ? new Date(0).toISOString() : (localStorage.getItem(lastSyncKey) || new Date(0).toISOString());
     const currentSyncTime = new Date().toISOString();
     const errors: string[] = [];
 
@@ -982,7 +992,7 @@ export function useSync(
       // 1. PUSH
       await pushLocalChanges();
       // 2. PULL
-      await pullServerChanges();
+      await pullServerChanges(force);
       // 3. Actualizar conteo
       await updatePendingCount();
       // Limpiar error si todo se completó correctamente
